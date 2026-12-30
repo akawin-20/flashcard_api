@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flashcards</title>
+<script>
+  // ตั้งธีมก่อนวาดหน้า กันจอกะพริบ
+  let saved; try { saved = localStorage.getItem('theme'); } catch {}
+  document.documentElement.dataset.theme =
+    saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
+<style>
+:root{color-scheme:light;--bg:#e9edf3;--card:#fff;--ink:#1b2233;--muted:#5d677c;--line:#cfd6e2;
+  --accent:#2954d6;--on-accent:#fff;--rule:#d9486a;--ok:#177245;--bad:#b3261e}
+:root[data-theme=dark]{color-scheme:dark;--bg:#131824;--card:#1e2535;--ink:#e8ecf5;--muted:#9da8bf;
+  --line:#354058;--accent:#8aabff;--on-accent:#101627;--rule:#f07f9a;--ok:#6fd39c;--bad:#ff9a92}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 system-ui,"Leelawadee UI","Noto Sans Thai",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px}
+h1{font-size:1.4rem;margin:0}
+h2{font-size:1.15rem;margin:0;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1100px;margin:auto;padding:0 20px 40px}
+@media(max-width:700px){.layout{grid-template-columns:1fr}}
+.layout>*{min-width:0}
+input,textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:7px 12px}
+input,textarea{width:100%}
+textarea{resize:vertical}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.danger{color:var(--bad)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+form{display:grid;gap:8px;margin:12px 0}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.deck{display:flex;gap:6px}
+.deck button:first-child{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.deck button[aria-current=true]{border-color:var(--accent);box-shadow:inset 4px 0 var(--accent)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--rule);border-radius:4px;padding:12px 16px}
+.card p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card .back{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
+.muted{color:var(--muted);font-size:.9rem}
+#error{max-width:1060px;margin:0 auto 12px;padding:10px 16px;border:2px solid var(--bad);border-radius:6px;color:var(--bad);display:flex;justify-content:space-between;gap:12px;position:sticky;top:8px;background:var(--card);z-index:1}
+.study{display:grid;gap:14px;text-align:center}
+.flip{display:grid;width:100%;padding:0;border:0;background:none;transform-style:preserve-3d;transition:transform .4s}
+.flip.on{transform:rotateY(180deg)}
+.face{grid-area:1/1;min-height:260px;display:grid;place-content:center;padding:24px;font-size:1.4rem;white-space:pre-wrap;overflow-wrap:anywhere;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face+.face{transform:rotateY(180deg)}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score{font-size:3rem;margin:0}
+@media(prefers-reduced-motion:reduce){.flip{transition:none}}
+header{max-width:1100px;margin:auto}
+h1{display:flex;align-items:center;gap:10px}
+h1::before{content:"";width:28px;height:20px;border-radius:4px;background:var(--card);border-top:4px solid var(--rule);box-shadow:5px 5px 0 var(--accent)}
+body{background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/22px 22px var(--bg);min-height:100vh}
+aside,section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+section{min-height:70vh}
+#cards{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+#cards .card{display:flex;flex-direction:column;background:var(--bg)}
+#cards .card .bar{margin-top:auto;padding-top:12px}
+#cards>.muted{grid-column:1/-1;text-align:center;padding:40px;border:2px dashed var(--line);border-radius:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0}
+.stats div{background:var(--bg);border-radius:8px;padding:10px 14px;color:var(--muted);font-size:.9rem}
+.stats b{display:block;font-size:1.7rem;color:var(--ink)}
+#empty{text-align:center;padding:24px 0}
+#empty ol{display:inline-block;text-align:left;color:var(--muted)}
+progress{width:100%;accent-color:var(--accent)}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer}
+.switch input{appearance:none;width:48px;height:26px;margin:0;padding:0;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{transform:translateX(22px)}
+button:not(.flip){transition:transform .1s,background-color .2s}
+button:not(.flip):active:enabled{transform:scale(.95)}
+button.done,button.done:disabled{opacity:1;background:var(--ok);border-color:var(--ok);color:var(--card);animation:pop .4s ease}
+button.danger.done{background:var(--bad);border-color:var(--bad)}
+button.done::after{content:" ✓"}
+@keyframes pop{40%{transform:scale(1.07)}}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ok);color:var(--card);padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .25s,translate .25s;z-index:2;white-space:nowrap}
+#toast.show{opacity:1;translate:-50% -8px}
+@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Flashcards</h1>
+  <label class="switch">โหมดมืด <input id="theme" type="checkbox" role="switch"></label>
+</header>
+<div id="error" role="alert" hidden><span id="error-text"></span><button id="error-close" type="button">ปิด</button></div>
+
+<div id="toast" role="status"></div>
+
+<main class="layout">
+  <aside>
+    <h2>ชุดการ์ด</h2>
+    <form id="deck-form">
+      <input name="name" placeholder="ชื่อชุดการ์ดใหม่" aria-label="ชื่อชุดการ์ดใหม่" required>
+      <button class="primary">สร้างชุดการ์ด</button>
+    </form>
+    <ul id="decks"></ul>
+  </aside>
+
+  <section>
+    <div id="empty">
+      <h2>พร้อมทบทวนหรือยัง</h2>
+      <div class="stats">
+        <div><b id="total-decks">–</b>ชุดการ์ด</div>
+        <div><b id="total-cards">–</b>การ์ดทั้งหมด</div>
+      </div>
+      <ol>
+        <li>สร้างหรือเลือกชุดการ์ด</li>
+        <li>เพิ่มคำถามและคำตอบ</li>
+        <li>กด "เริ่มทบทวน" แล้วพลิกการ์ดทีละใบ</li>
+      </ol>
+    </div>
+    <div id="manage" hidden>
+      <div class="bar">
+        <h2 id="deck-title"></h2>
+        <button id="start" class="primary" type="button">เริ่มทบทวน</button>
+      </div>
+      <div class="stats">
+        <div><b id="s-cards"></b>การ์ดในชุด</div>
+        <div><b id="s-correct"></b>จำได้ (ครั้ง)</div>
+        <div><b id="s-wrong"></b>ยังไม่แม่น (ครั้ง)</div>
+        <div><b id="s-rate"></b>ความแม่น</div>
+      </div>
+      <form id="card-form">
+        <textarea name="front" rows="2" placeholder="ด้านหน้า (คำถาม)" aria-label="ด้านหน้า" required></textarea>
+        <textarea name="back" rows="2" placeholder="ด้านหลัง (คำตอบ)" aria-label="ด้านหลัง" required></textarea>
+        <button class="primary">เพิ่มการ์ด</button>
+      </form>
+      <ul id="cards"></ul>
+    </div>
+    <div id="study" class="study" hidden></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let decks = [], current = null, cards = [], session = null;
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children); // string จะกลายเป็น text node จึงไม่ถูกตีความเป็น HTML
+  return node;
+}
+
+function showError(message) {
+  $('error-text').textContent = message;
+  $('error').hidden = false;
+}
+
+async function api(path, method = 'GET', body) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body && JSON.stringify(body)
+    });
+  } catch {
+    throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบเครือข่ายหรือ backend แล้วลองใหม่');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const d = data?.detail;
+    const detail = Array.isArray(d) ? d.map(e => e.msg).join(', ') : typeof d === 'string' ? d : '';
+    throw new Error(`${method} ${path} ไม่สำเร็จ (${res.status}) ${detail}`);
+  }
+  if (method !== 'GET') return null; // สำเร็จแล้ว ไม่ต้องพึ่ง response body
+  return res.json().catch(() => { throw new Error(`${path} ตอบกลับไม่ใช่ JSON`); });
+}
+
+// กันกดซ้ำระหว่างรอ และรวมการแสดง error ไว้ที่เดียว
+function toast(message) {
+  $('toast').textContent = `✓ ${message}`;
+  $('toast').classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => $('toast').classList.remove('show'), 1800);
+}
+
+function pop(button) {
+  button.classList.add('done');
+  setTimeout(() => button.classList.remove('done'), 900);
+}
+
+function renderStats(list) {
+  const sum = key => list.reduce((n, c) => n + c[key], 0);
+  const correct = list && sum('correct_count'), wrong = list && sum('wrong_count');
+  $('s-cards').textContent = list ? list.length : '–';
+  $('s-correct').textContent = list ? correct : '–';
+  $('s-wrong').textContent = list ? wrong : '–';
+  $('s-rate').textContent = correct + wrong ? `${Math.round(correct / (correct + wrong) * 100)}%` : '–';
+}
+
+async function run(button, task, message) {
+  if (button) button.disabled = true;
+  $('error').hidden = true;
+  try {
+    await task();
+    if (message) {
+      toast(message);
+      if (button?.isConnected) pop(button);
+    }
+  }
+  catch (e) { showError(e.message); }
+  finally { if (button) button.disabled = false; }
+}
+
+async function loadDecks() {
+  decks = await api('/decks');
+  if (current && !decks.some(d => d.id === current.id)) closeDeck();
+  renderDecks();
+}
+
+function renderDecks() {
+  $('total-decks').textContent = decks.length;
+  $('total-cards').textContent = decks.reduce((n, d) => n + d.card_count, 0);
+  $('decks').replaceChildren(...decks.map(deck => {
+    const open = el('button', { type: 'button', onclick: () => run(null, () => openDeck(deck)) },
+      deck.name, el('div', { className: 'muted' }, `${deck.card_count} ใบ`));
+    open.setAttribute('aria-current', deck.id === current?.id);
+    const del = el('button', { type: 'button', className: 'danger', onclick: () => {
+      if (!confirm(`ลบชุด "${deck.name}" และการ์ดข้างใน?`)) return;
+      run(del, async () => {
+        await api(`/decks/${deck.id}`, 'DELETE');
+        if (current?.id === deck.id) closeDeck();
+        await loadDecks();
+      }, 'ลบชุดการ์ดแล้ว');
+    } }, 'ลบ');
+    del.setAttribute('aria-label', `ลบชุด ${deck.name}`);
+    return el('li', { className: 'deck' }, open, del);
+  }));
+  if (!decks.length) $('decks').append(el('li', { className: 'muted' }, 'ยังไม่มีชุดการ์ด สร้างชุดแรกด้านบน'));
+}
+
+function closeDeck() {
+  current = session = null;
+  cards = [];
+  $('manage').hidden = $('study').hidden = true;
+  $('empty').hidden = false;
+}
+
+async function openDeck(deck) {
+  if (current?.id !== deck.id) $('card-form').reset();
+  current = deck;
+  session = null;
+  cards = [];
+  $('empty').hidden = $('study').hidden = true;
+  $('manage').hidden = false;
+  $('deck-title').textContent = deck.name;
+  renderDecks();
+  await loadCards();
+}
+
+async function loadCards() {
+  const id = current.id;
+  $('start').disabled = true;
+  renderStats(null);
+  $('cards').replaceChildren(el('li', { className: 'muted' }, 'กำลังโหลด…'));
+  let result;
+  try { result = await api(`/decks/${id}/cards`); }
+  catch (e) {
+    if (current?.id === id) $('cards').replaceChildren(el('li', { className: 'muted' }, 'โหลดการ์ดไม่สำเร็จ กดชื่อชุดเพื่อลองใหม่'));
+    throw e;
+  }
+  if (current?.id !== id) return; // ผู้ใช้เปลี่ยนชุดไปแล้ว
+  cards = result;
+  renderCards();
+}
+
+function renderCards() {
+  renderStats(cards);
+  $('start').disabled = !cards.length;
+  $('cards').replaceChildren(...cards.map(card => {
+    const del = el('button', { type: 'button', className: 'danger', onclick: () => {
+      if (!confirm('ลบการ์ดใบนี้?')) return;
+      run(del, async () => {
+        await api(`/cards/${card.id}`, 'DELETE');
+        await refresh();
+      }, 'ลบการ์ดแล้ว');
+    } }, 'ลบการ์ด');
+    return el('li', { className: 'card' },
+      el('p', {}, card.front),
+      el('p', { className: 'back' }, card.back),
+      el('div', { className: 'bar' },
+        el('span', { className: 'muted' }, `จำได้ ${card.correct_count} ครั้ง, ยังไม่แม่น ${card.wrong_count} ครั้ง`),
+        del));
+  }));
+  if (!cards.length) $('cards').append(el('li', { className: 'muted' }, 'ชุดนี้ยังไม่มีการ์ด เพิ่มใบแรกด้านบน'));
+}
+
+async function refresh() {
+  await loadDecks();
+  if (current) await loadCards();
+}
+
+// ---------- โหมดทบทวน ----------
+function startStudy() {
+  session = { queue: [...cards], index: 0, correct: 0 };
+  $('manage').hidden = true;
+  $('study').hidden = false;
+  renderStudy();
+}
+
+function endStudy() {
+  session = null;
+  $('study').hidden = true;
+  $('manage').hidden = false;
+  run(null, loadCards);
+}
+
+function renderStudy() {
+  const s = session, total = s.queue.length;
+  const exit = el('button', { type: 'button', onclick: endStudy }, 'กลับไปหน้าการ์ด');
+
+  if (s.index === total) {
+    const again = el('button', { type: 'button', className: 'primary', onclick: startStudy }, 'ทบทวนอีกรอบ');
+    $('study').replaceChildren(
+      el('h2', {}, 'ทบทวนครบแล้ว'),
+      el('p', { className: 'score' }, `${s.correct} / ${total}`),
+      el('p', {}, `จำได้ ${s.correct} ใบ, ยังไม่แม่น ${total - s.correct} ใบ (${Math.round(s.correct / total * 100)}%)`),
+      again, exit);
+    again.focus();
+    return;
+  }
+
+  const card = s.queue[s.index];
+  const front = el('span', { className: 'face card' }, card.front);
+  const back = el('span', { className: 'face card' }, card.back);
+  back.setAttribute('aria-hidden', 'true');
+  const flip = el('button', { type: 'button', className: 'flip' }, front, back);
+
+  const answer = (label, remembered) => el('button', { type: 'button', disabled: true, onclick: () => grade(remembered) }, label);
+  const wrong = answer('ยังไม่แม่น (Wrong)', false);
+  const right = answer('จำได้ (Correct)', true);
+  wrong.className = 'danger';
+  right.className = 'primary';
+
+  flip.onclick = () => {
+    const flipped = flip.classList.toggle('on');
+    front.setAttribute('aria-hidden', flipped);
+    back.setAttribute('aria-hidden', !flipped);
+    if (!s.saving) wrong.disabled = right.disabled = false;
+  };
+
+  async function grade(remembered) {
+    s.saving = true;
+    wrong.disabled = right.disabled = true;
+    $('error').hidden = true;
+    try {
+      await api(`/cards/${card.id}/review`, 'PATCH', { remembered });
+      if (session !== s) return; // ออกจากโหมดไปแล้ว
+      pop(remembered ? right : wrong);
+      await new Promise(done => setTimeout(done, 600));
+      if (session !== s) return;
+      if (remembered) s.correct++;
+      s.index++;
+      s.saving = false;
+      renderStudy();
+    } catch (e) {
+      // อยู่ใบเดิม ให้กดใหม่ได้
+      s.saving = false;
+      wrong.disabled = right.disabled = false;
+      showError(e.message);
+    }
+  }
+
+  $('study').replaceChildren(
+    el('p', { className: 'muted' }, `ใบที่ ${s.index + 1} จาก ${total} (กดการ์ดเพื่อพลิก)`),
+    el('progress', { max: total, value: s.index, ariaLabel: 'ความคืบหน้า' }),
+    flip,
+    el('div', { className: 'answers' }, wrong, right),
+    exit);
+  flip.focus();
+}
+
+// ---------- event ----------
+function handleForm(form, task, message) {
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()]));
+    if (Object.values(data).some(v => !v)) return showError('กรุณากรอกข้อมูลให้ครบ (ห้ามมีแต่ช่องว่าง)');
+    run(form.querySelector('button'), () => task(data), message);
+  };
+}
+
+handleForm($('deck-form'), async data => {
+  await api('/decks', 'POST', data);
+  $('deck-form').reset();
+  await loadDecks();
+}, 'สร้างชุดการ์ดแล้ว');
+
+handleForm($('card-form'), async data => {
+  const id = current.id;
+  await api(`/decks/${id}/cards`, 'POST', data);
+  if (current?.id !== id) return loadDecks();
+  $('card-form').reset();
+  await refresh();
+}, 'เพิ่มการ์ดแล้ว');
+
+$('start').onclick = startStudy;
+$('error-close').onclick = () => $('error').hidden = true;
+$('theme').checked = document.documentElement.dataset.theme === 'dark';
+$('theme').onchange = () => {
+  const next = $('theme').checked ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch {}
+};
+
+run(null, loadDecks);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env*
+node_modules/
+.neon
+neon.ts
+package.json
+package-lock.json
